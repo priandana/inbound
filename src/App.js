@@ -62,6 +62,7 @@ const ITEMS = [
   { customer: "BENFARM BANDUNG FRESH", item: "DEBEZ MAKARONI PEDAS GORENG 300GR", sku: "BEN-00000126" },
   { customer: "BENFARM BANDUNG FRESH", item: "BENFARM SAUSAGE BITES HOT SPICY 200GR", sku: "BEN-00000122" },
   { customer: "BENFARM BANDUNG FRESH", item: "DEBEZ NAGET AYAM KRISPI 400GR", sku: "BEN-00000137" },
+  { customer: "BENFARM BANDUNG FRESH", item: "BENFARM SAUSAGE BITES ORI 200GR", sku: "BEN-00000123" },
 ];
 
 // ─── HELPERS ────────────────────────────────────────────────────────────────────
