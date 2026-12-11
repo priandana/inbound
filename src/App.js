@@ -65,6 +65,11 @@ const ITEMS = [
   { customer: "BENFARM BANDUNG FRESH", item: "BENFARM SAUSAGE BITES ORI 200GR", sku: "BEN-00000123" },
 ];
 
+const BIC_CUT_SUPPLIERS = ["MANDIRI AGRO SAMBAS", "JAPFA"];
+const isBicCutItem = (customer, itemName) =>
+  customer === "DIKICHI BANDUNG FRESH" &&
+  String(itemName || "").toUpperCase().includes("AYAM BIC CUT");
+
 // ─── HELPERS ────────────────────────────────────────────────────────────────────
 const getTodayDate = () => {
   const t = new Date();
@@ -295,6 +300,7 @@ export default function App() {
 
   const [resto, setResto] = useState('');
   const [selectedItem, setSelectedItem] = useState('');
+  const [itemSupplier, setItemSupplier] = useState('');
   const [sku, setSku] = useState('');
   const [qty, setQty] = useState('');
   const [expDate, setExpDate] = useState('');
@@ -323,6 +329,7 @@ export default function App() {
 
   const filteredItems = ITEMS.filter(i => i.customer === selectedCustomer);
   const itemOptions   = filteredItems.map(i => i.item);
+  const needItemSupplier = isOutbound && isBicCutItem(selectedCustomer, selectedItem);
 
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type });
@@ -331,7 +338,7 @@ export default function App() {
 
   const resetForm = () => {
     setDate(getTodayDate()); setNopol(''); setSupplier('');
-    setSelectedCustomer(''); setResto(''); setSelectedItem('');
+    setSelectedCustomer(''); setResto(''); setSelectedItem(''); setItemSupplier('');
     setSku(''); setQty(''); setExpDate(''); setKeterangan('');
     setMainPhoto(null); setMainPhotos([]); setDefectPhoto(null); setCart([]);
     setSearchHistory('');
@@ -355,6 +362,7 @@ export default function App() {
     setSelectedItem(name);
     const found = ITEMS.find(i => i.item === name);
     setSku(found ? found.sku : '');
+    if (!isBicCutItem(selectedCustomer, name)) setItemSupplier('');
   };
 
   const triggerCamera = (ref) => {
@@ -441,14 +449,17 @@ export default function App() {
       if (!resto || !selectedCustomer || !selectedItem || !qty || !expDate) {
         showToast('Lengkapi semua data barang!', 'error'); return;
       }
-      setCart([...cart, { resto, customer: selectedCustomer, item: selectedItem, sku, qty, expDate }]);
+      if (needItemSupplier && !itemSupplier) {
+        showToast('Pilih Supplier Ayam Bic Cut terlebih dahulu!', 'error'); return;
+      }
+      setCart([...cart, { resto, customer: selectedCustomer, item: selectedItem, sku, qty, expDate, supplier: needItemSupplier ? itemSupplier : '' }]);
     } else {
       if (!selectedItem || !qty || !expDate) {
         showToast('Lengkapi data barang!', 'error'); return;
       }
       setCart([...cart, { item: selectedItem, sku, qty, expDate }]);
     }
-    setSelectedItem(''); setSku(''); setQty(''); setExpDate('');
+    setSelectedItem(''); setItemSupplier(''); setSku(''); setQty(''); setExpDate('');
     showToast('Ditambah ke keranjang 🛒');
   };
 
@@ -506,7 +517,7 @@ export default function App() {
           }
           map.get(key).items.push(
             isOutbound
-              ? { resto:row.resto, customer:row.customer, item:row.item, sku:row.sku, qty:row.qty }
+              ? { resto:row.resto, customer:row.customer, item:row.item, sku:row.sku, qty:row.qty, supplier:row.supplier || '' }
               : { item:row.item, sku:row.sku, qty:row.qty }
           );
         });
@@ -531,7 +542,10 @@ export default function App() {
       group.items.forEach(it => { if(!rm[it.resto]) rm[it.resto]=[]; rm[it.resto].push(it); });
       Object.keys(rm).forEach(r => {
         text += `\n📍 *${r}*\n`;
-        rm[r].forEach(it => { text += `- ${it.item} (*${it.qty} CTN*)\n`; });
+        rm[r].forEach(it => {
+          const supText = it.supplier ? ` [${it.supplier}]` : '';
+          text += `- ${it.item}${supText} (*${it.qty} CTN*)\n`;
+        });
       });
     }
     text += `\n*Ket:* ${group.keterangan||'-'}\n*Foto 1:* ${group.mainPhotoUrl?getDriveDirectUrl(group.mainPhotoUrl):'-'}\n*Foto 2:* ${group.defectPhotoUrl?getDriveDirectUrl(group.defectPhotoUrl):'-'}`;
@@ -542,7 +556,7 @@ export default function App() {
     const t = searchHistory.toLowerCase();
     if (!t) return true;
     if (role === 'inbound') return g.nopol.toLowerCase().includes(t) || g.customer.toLowerCase().includes(t) || (g.supplier&&g.supplier.toLowerCase().includes(t));
-    return g.nopol.toLowerCase().includes(t) || g.items.some(it => it.resto&&it.resto.toLowerCase().includes(t));
+    return g.nopol.toLowerCase().includes(t) || g.items.some(it => (it.resto&&it.resto.toLowerCase().includes(t)) || (it.supplier&&it.supplier.toLowerCase().includes(t)));
   });
 
   // ─── INPUT FIELD STYLE ───
@@ -813,7 +827,7 @@ export default function App() {
                       </div>
                       <div>
                         <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-1.5">Customer / Prinsipal</p>
-                        <CustomSelect themeColor={themeColor} value={selectedCustomer} options={CUSTOMERS} placeholder="Pilih Prinsipal..." onChange={v => setSelectedCustomer(v)} />
+                        <CustomSelect themeColor={themeColor} value={selectedCustomer} options={CUSTOMERS} placeholder="Pilih Prinsipal..." onChange={v => { setSelectedCustomer(v); setSelectedItem(''); setSku(''); setItemSupplier(''); }} />
                       </div>
                     </>
                   )}
@@ -822,6 +836,36 @@ export default function App() {
                     <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-1.5">Nama Item</p>
                     <CustomSelect themeColor={themeColor} value={selectedItem} options={itemOptions} placeholder="Pilih Barang..." disabled={!isOutbound && !selectedCustomer} onChange={v => handleItemSelect(v)} />
                   </div>
+
+                  {needItemSupplier && (
+                    <div className="animate-slide-down bg-white/80 rounded-2xl p-3.5 border-2" style={{ borderColor: accent }}>
+                      <p className="text-xs font-black uppercase tracking-wide mb-2 flex items-center gap-1" style={{ color: accent }}>
+                        <span>🍗 Supplier Ayam Bic Cut</span>
+                        <span className="text-red-500">*</span>
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {BIC_CUT_SUPPLIERS.map(sup => {
+                          const active = itemSupplier === sup;
+                          return (
+                            <button
+                              key={sup}
+                              type="button"
+                              onClick={() => setItemSupplier(sup)}
+                              className="press-scale py-3 px-2.5 rounded-xl text-xs font-black transition-all border-2 text-center leading-tight"
+                              style={{
+                                background: active ? accent : '#fff',
+                                color: active ? '#fff' : '#374151',
+                                borderColor: active ? accent : '#e5e7eb',
+                                boxShadow: active ? '0 4px 12px rgba(59,130,246,0.25)' : 'none',
+                              }}
+                            >
+                              {active ? '✓ ' : ''}{sup}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -866,6 +910,11 @@ export default function App() {
                         <div className="flex-1 min-w-0">
                           {isOutbound && <span className="text-xs font-black uppercase block truncate mb-0.5" style={{ color: accent }}>📍 {c.resto}</span>}
                           <p className="font-bold text-sm text-gray-800 truncate">{c.item}</p>
+                          {c.supplier && (
+                            <span className="inline-block text-[10px] font-black px-2 py-0.5 rounded-md mt-1 bg-amber-100 text-amber-800">
+                              🍗 {c.supplier}
+                            </span>
+                          )}
                           <p className="text-xs text-gray-400 mt-0.5">
                             <span className="font-black" style={{ color: accent }}>{c.qty} CTN</span>
                             {c.expDate && <span> · Exp: {formatDisplayDate(c.expDate)}</span>}
@@ -1081,6 +1130,11 @@ export default function App() {
                         <div>
                           {it.resto && <p className="text-xs font-black uppercase mb-0.5" style={{ color: accent }}>📍 {it.resto}</p>}
                           <p className="text-xs font-bold text-gray-800">{it.item}</p>
+                          {it.supplier && (
+                            <span className="inline-block text-[10px] font-black px-2 py-0.5 rounded-md mt-1 bg-amber-100 text-amber-800">
+                              🍗 {it.supplier}
+                            </span>
+                          )}
                         </div>
                         <span className="text-xs font-black px-2.5 py-1 rounded-xl ml-2" style={{ color: accent, background: accentSoft }}>{it.qty} CTN</span>
                       </div>
